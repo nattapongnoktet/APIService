@@ -4,3 +4,8 @@ GET {{APIService_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+GET {{APIService_HostAddress}}/api/masterresidence
+Accept: application/json
+
+###

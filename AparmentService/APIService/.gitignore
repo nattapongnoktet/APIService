@@ -1,0 +1,43 @@
+# ❌ ไม่ควร push - Build artifacts (auto-generate)
+bin/
+obj/
+*.dll
+*.exe
+*.pdb
+
+# ❌ ไม่ควร push - IDE/Editor configs
+.vs/
+.vscode/
+.vscode/settings.json
+*.user
+*.suo
+*.sln.docstates
+
+# ❌ ไม่ควร push - NuGet packages
+*.nupkg
+*.snupkg
+packages/
+.nuget/
+
+# ❌ ไม่ควร push - Environment & secrets
+.env
+.env.local
+appsettings.*.local.json
+
+# ❌ ไม่ควร push - OS files
+.DS_Store
+Thumbs.db
+
+# ✅ ควร push
+# - *.cs (source code)
+# - *.csproj (project files)
+# - *.sln (solution files)
+# - appsettings.json (default config)
+# - appsettings.Development.json
+# - Program.cs
+# - Controllers/
+# - Entities/
+# - Models/
+# - Data/
+# - Service/
+# - Repository/

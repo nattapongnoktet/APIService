@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace APIService.Entities;
 
-public partial class MasterResidence
+public partial class  MasterResidence
 {
     public string Id { get; set; } = null!;
 
