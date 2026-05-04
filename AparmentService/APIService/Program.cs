@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using APIService.Entities;
 using APIService.Repository;
 using APIService.Repository.Interface;
+using APIService.Service.Interface;
+using APIService.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +18,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // 📦 Register Repositories
 builder.Services.AddScoped<IMasterResidenceRepository, MasterResidenceRepository>();
+
+// 📦 Register Services
+builder.Services.AddScoped<IMasterResidenceService, MasterResidenceService>();
 
 
 // ✅ Swagger

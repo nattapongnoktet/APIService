@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using APIService.Repository.Interface;
-using APIService.Entities;
 using APIService.Models;
-using APIService.Helpers;
+using APIService.Service.Interface;
 
 namespace APIService.Controllers
 {
@@ -10,11 +8,15 @@ namespace APIService.Controllers
     [Route("api/[controller]")]
     public class MasterResidenceController : ControllerBase
     {
-        private readonly IMasterResidenceRepository _repository;
+        private readonly IMasterResidenceService _service;
+        private readonly ILogger<MasterResidenceController> _logger;
 
-        public MasterResidenceController(IMasterResidenceRepository repository)
+        public MasterResidenceController(
+            IMasterResidenceService service,
+            ILogger<MasterResidenceController> logger)
         {
-            _repository = repository ?? throw new ArgumentNullException(nameof(repository));
+            _service = service ?? throw new ArgumentNullException(nameof(service));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
         // GET: api/masterresidence
@@ -23,20 +25,12 @@ namespace APIService.Controllers
         {
             try
             {
-                var residences = await _repository.GetAllAsync();
-                
-                if (residences == null)
-                    return Ok(new List<MasterResidenceResponseDto>());
-
-                var responseDtos = residences
-                    .Select(r => r?.ToResponseDto())
-                    .Where(r => r != null)
-                    .ToList();
-
-                return Ok(responseDtos);
+                var residences = await _service.GetAllResidencesAsync();
+                return Ok(residences);
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Error getting all residences");
                 return StatusCode(500, new { message = "Internal server error", error = ex.Message });
             }
         }
@@ -45,21 +39,23 @@ namespace APIService.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetMasterResidence(string id)
         {
-            if (string.IsNullOrWhiteSpace(id))
-                return BadRequest(new { message = "ID cannot be null or empty" });
-
             try
             {
-                var residence = await _repository.GetByIdAsync(id);
+                var residence = await _service.GetResidenceByIdAsync(id);
 
                 if (residence == null)
                     return NotFound(new { message = $"Residence with ID '{id}' not found" });
 
-                var responseDto = residence.ToResponseDto();
-                return Ok(responseDto);
+                return Ok(residence);
+            }
+            catch (ArgumentException ex)
+            {
+                _logger.LogWarning(ex, $"Validation error getting residence '{id}'");
+                return BadRequest(new { message = ex.Message });
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, $"Error getting residence '{id}'");
                 return StatusCode(500, new { message = "Internal server error", error = ex.Message });
             }
         }
@@ -76,22 +72,31 @@ namespace APIService.Controllers
 
             try
             {
-                // Map DTO to entity
-                var residence = createDto.ToEntity();
-                
-                if (residence == null)
-                    return BadRequest(new { message = "Failed to map DTO to entity" });
+                var createdResidence = await _service.CreateResidenceAsync(createDto);
 
-                var createdResidence = await _repository.CreateAsync(residence);
-                
                 if (createdResidence == null)
                     return StatusCode(500, new { message = "Failed to create residence" });
 
-                var responseDto = createdResidence.ToResponseDto();
-                return CreatedAtAction(nameof(GetMasterResidence), new { id = responseDto.Id }, responseDto);
+                return CreatedAtAction(nameof(GetMasterResidence), new { id = createdResidence.Id }, createdResidence);
+            }
+            catch (ArgumentNullException ex)
+            {
+                _logger.LogWarning(ex, "Null argument error creating residence");
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                _logger.LogWarning(ex, "Validation error creating residence");
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, "Operation error creating residence");
+                return StatusCode(500, new { message = ex.Message });
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Error creating residence");
                 return StatusCode(500, new { message = "Internal server error", error = ex.Message });
             }
         }
@@ -100,9 +105,6 @@ namespace APIService.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateMasterResidence(string id, [FromBody] UpdateMasterResidenceDto updateDto)
         {
-            if (string.IsNullOrWhiteSpace(id))
-                return BadRequest(new { message = "ID cannot be null or empty" });
-
             if (updateDto == null)
                 return BadRequest(new { message = "Request body cannot be null" });
 
@@ -111,28 +113,31 @@ namespace APIService.Controllers
 
             try
             {
-                // Get existing residence
-                var existingResidence = await _repository.GetByIdAsync(id);
-                
-                if (existingResidence == null)
+                var updatedResidence = await _service.UpdateResidenceAsync(id, updateDto);
+
+                if (updatedResidence == null)
                     return NotFound(new { message = $"Residence with ID '{id}' not found" });
 
-                // Apply partial update
-                existingResidence.UpdateFromDto(updateDto);
-                
-                if (existingResidence == null)
-                    return BadRequest(new { message = "Failed to update residence" });
-
-                var result = await _repository.UpdateAsync(existingResidence);
-                
-                if (!result)
-                    return StatusCode(500, new { message = "Failed to save changes to database" });
-
-                var responseDto = existingResidence.ToResponseDto();
-                return Ok(new { message = "Updated successfully", success = result, data = responseDto });
+                return Ok(new { message = "Updated successfully", success = true, data = updatedResidence });
+            }
+            catch (ArgumentNullException ex)
+            {
+                _logger.LogWarning(ex, $"Null argument error updating residence '{id}'");
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                _logger.LogWarning(ex, $"Validation error updating residence '{id}'");
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogError(ex, $"Operation error updating residence '{id}'");
+                return StatusCode(500, new { message = ex.Message });
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, $"Error updating residence '{id}'");
                 return StatusCode(500, new { message = "Internal server error", error = ex.Message });
             }
         }
@@ -141,25 +146,23 @@ namespace APIService.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteMasterResidence(string id)
         {
-            if (string.IsNullOrWhiteSpace(id))
-                return BadRequest(new { message = "ID cannot be null or empty" });
-
             try
             {
-                // Verify residence exists before deletion
-                var existingResidence = await _repository.GetByIdAsync(id);
-                if (existingResidence == null)
-                    return NotFound(new { message = $"Residence with ID '{id}' not found" });
+                var result = await _service.DeleteResidenceAsync(id);
 
-                var result = await _repository.DeleteAsync(id);
-                
                 if (!result)
-                    return StatusCode(500, new { message = "Failed to delete residence" });
+                    return NotFound(new { message = $"Residence with ID '{id}' not found" });
 
                 return Ok(new { message = "Deleted successfully", success = result });
             }
+            catch (ArgumentException ex)
+            {
+                _logger.LogWarning(ex, $"Validation error deleting residence '{id}'");
+                return BadRequest(new { message = ex.Message });
+            }
             catch (Exception ex)
             {
+                _logger.LogError(ex, $"Error deleting residence '{id}'");
                 return StatusCode(500, new { message = "Internal server error", error = ex.Message });
             }
         }
